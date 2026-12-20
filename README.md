@@ -19,7 +19,7 @@ A quiet, offline Bible reader for Android. Open the app and you are already in t
 - **Full-screen pages** — chapter titles, section headings, and body text use a clear typographic hierarchy. No permanent top or bottom bars.
 - **Natural page turns** — swipe left or right and the page follows your finger, including across chapter and book boundaries. A page turn can be started again before the previous animation ends.
 - **Screen stays awake while reading** — the display does not time out while the reading view is open; opening the menu, settings, or the book chooser restores the system's normal screen timeout.
-- **Volume-key paging** — volume up goes to the previous page, volume down to the next.
+- **Optional volume-key paging** — choose in Settings whether the volume keys turn pages (volume up = previous, volume down = next) or adjust system volume.
 - **One menu, three taps away** — tap the center of the screen for a full-screen menu with the chapter grid, book chooser, and settings.
 - **Readable typography** — bundled Sarasa Mono SC (regular and bold), adjustable font size, letter spacing, line spacing, and paragraph spacing. Chinese paragraphs use a two-character first-line indent; English paragraphs use a 1.5 em indent. The monospaced character column is centered with equal left and right margins.
 - **Bilingual interface** — follow the system language or choose Chinese/English manually. The interface, page labels, counts, and settings are localized; Scripture text and book names follow the selected translation.

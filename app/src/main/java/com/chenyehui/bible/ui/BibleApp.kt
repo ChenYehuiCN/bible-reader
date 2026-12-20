@@ -51,6 +51,7 @@ fun BibleApp(volumeKeys: SharedFlow<Int>) {
     var letterSpacing by remember { mutableFloatStateOf(prefs.letterSpacing) }
     var lineSpacingExtra by remember { mutableFloatStateOf(prefs.lineSpacingExtra) }
     var paragraphSpacing by remember { mutableFloatStateOf(prefs.paragraphSpacing) }
+    var volumeKeyPaging by remember { mutableStateOf(prefs.volumeKeyPaging) }
 
     val initialProgress = remember {
         prefs.progress() ?: ReadingProgress(
@@ -127,6 +128,11 @@ fun BibleApp(volumeKeys: SharedFlow<Int>) {
                     onLanguageModeChange = { mode ->
                         languageMode = mode
                         prefs.uiLanguage = mode
+                    },
+                    volumeKeyPaging = volumeKeyPaging,
+                    onVolumeKeyPagingChange = { enabled ->
+                        volumeKeyPaging = enabled
+                        prefs.volumeKeyPaging = enabled
                     },
                     volumeKeys = volumeKeys,
                     onTranslationChanged = { id ->

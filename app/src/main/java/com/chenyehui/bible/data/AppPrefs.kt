@@ -83,6 +83,13 @@ class AppPrefs(context: Context) {
             }
         }
 
+    /** Whether the hardware volume keys turn pages instead of changing volume. */
+    var volumeKeyPaging: Boolean
+        get() = prefs.getBoolean(KEY_VOLUME_KEY_PAGING, DEFAULT_VOLUME_KEY_PAGING)
+        set(value) {
+            prefs.edit { putBoolean(KEY_VOLUME_KEY_PAGING, value) }
+        }
+
     fun progress(): ReadingProgress? {
         val book = prefs.getInt(KEY_BOOK, 0)
         if (book <= 0) return null
@@ -135,6 +142,9 @@ class AppPrefs(context: Context) {
         const val MIN_PARAGRAPH_SPACING = 0f
         const val MAX_PARAGRAPH_SPACING = 2f
 
+        /** Preserve the long-standing behaviour for users who never choose. */
+        const val DEFAULT_VOLUME_KEY_PAGING = true
+
         /** Base line height multiplier when the extra spacing is 0.0. */
         const val BASE_LINE_HEIGHT = 1.15f
 
@@ -145,6 +155,7 @@ class AppPrefs(context: Context) {
         private const val KEY_LETTER_SPACING = "letter_spacing_sp"
         private const val KEY_LINE_SPACING_EXTRA = "line_spacing_extra_v2"
         private const val KEY_PARAGRAPH_SPACING = "paragraph_spacing"
+        private const val KEY_VOLUME_KEY_PAGING = "volume_key_paging"
         private const val KEY_PROGRESS_VERSION = "progress_version"
         private const val KEY_BOOK = "last_book"
         private const val KEY_CHAPTER = "last_chapter"

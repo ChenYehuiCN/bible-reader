@@ -32,14 +32,20 @@ android {
         applicationId = "com.chenyehui.bible"
         minSdk = 26
         targetSdk = 37
-        versionCode = 13
-        versionName = "1.8.4"
+        versionCode = 17
+        versionName = "1.8.8"
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            // Resource shrinking collapses launcher density variants on this
+            // device and changes the icon scale; keep the full icon resources.
             isShrinkResources = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             // Use a real release keystore when keystore.properties exists.
             // Development fallback only: never distribute a debug-signed build.
             signingConfig = if (hasReleaseSigning) {

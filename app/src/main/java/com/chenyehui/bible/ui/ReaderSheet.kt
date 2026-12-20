@@ -1,10 +1,13 @@
 package com.chenyehui.bible.ui
 
-import androidx.compose.foundation.BorderStroke
+import android.graphics.Paint
+import android.graphics.Typeface
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -21,13 +23,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -41,11 +38,28 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.res.ResourcesCompat
+import com.chenyehui.bible.R
 import com.chenyehui.bible.data.AppPrefs
 import com.chenyehui.bible.data.BookMeta
 import com.chenyehui.bible.data.Manifest
@@ -84,6 +98,8 @@ fun ReaderMenu(
     onParagraphSpacingChange: (Float) -> Unit,
     languageMode: UiLanguageMode,
     onLanguageModeChange: (UiLanguageMode) -> Unit,
+    volumeKeyPaging: Boolean,
+    onVolumeKeyPagingChange: (Boolean) -> Unit,
 ) {
     val palette = LocalBiblePalette.current
     val strings = LocalUiStrings.current
@@ -183,6 +199,8 @@ fun ReaderMenu(
                                     languageMode = languageMode,
                                     onLanguageModeChange = onLanguageModeChange,
                                     onTranslationChange = onTranslationChange,
+                                    volumeKeyPaging = volumeKeyPaging,
+                                    onVolumeKeyPagingChange = onVolumeKeyPagingChange,
                                 )
                             }
                         }
@@ -235,54 +253,166 @@ private fun DirectoryContent(
         }
         Spacer(Modifier.height(12.dp))
         androidx.compose.runtime.key(translation.id, book.id) {
-            val gridState = rememberLazyGridState(
-                initialFirstVisibleItemIndex = (chapter - 1).coerceAtLeast(0),
+            ChapterGrid(
+                chapters = book.chapters,
+                selectedChapter = chapter,
+                onChapterSelected = onChapterSelected,
+                modifier = Modifier.weight(1f),
             )
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(6),
-                state = gridState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                contentPadding = PaddingValues(bottom = 18.dp),
-            ) {
-                items((1..book.chapters).toList(), key = { it }) { number ->
-                    ChapterCell(
-                        number = number,
-                        selected = number == chapter,
-                        onClick = { onChapterSelected(number) },
-                    )
-                }
-            }
         }
     }
 }
 
+/**
+ * The chapter grid is drawn by a single Canvas instead of one Compose
+ * Surface/Text tree per cell. Low-end devices pay a noticeable cost per text
+ * node; the transparent click layer keeps taps and accessibility semantics.
+ */
 @Composable
-private fun ChapterCell(number: Int, selected: Boolean, onClick: () -> Unit) {
+private fun ChapterGrid(
+    chapters: Int,
+    selectedChapter: Int,
+    onChapterSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val palette = LocalBiblePalette.current
-    val shape = RoundedCornerShape(8.dp)
-    Surface(
-        shape = shape,
-        color = if (selected) palette.uiSelected else Color.Transparent,
-        contentColor = if (selected) palette.uiOnSelected else palette.uiText,
-        border = if (selected) null else BorderStroke(1.dp, palette.uiBorder),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(40.dp),
+    val density = LocalDensity.current
+    val columns = 6
+    val gap = 6.dp
+    val cellHeight = 40.dp
+    val rows = (chapters + columns - 1) / columns
+    val gridHeight = (cellHeight.value * rows + gap.value * (rows - 1)).dp
+    val initialRow = (selectedChapter - 1).coerceAtLeast(0) / columns
+    val initialScroll = with(density) {
+        ((cellHeight + gap).toPx() * initialRow).roundToInt()
+    }
+    val scrollState = rememberScrollState(initial = initialScroll)
+    val context = LocalContext.current
+    val numberPaint = remember(context, density) {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = ResourcesCompat.getFont(
+                context,
+                R.font.sarasa_mono_sc_regular,
+            ) ?: Typeface.MONOSPACE
+            textSize = with(density) { 13.sp.toPx() }
+            textAlign = Paint.Align.CENTER
+            letterSpacing = 0.3f / 13f
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = modifier.fillMaxWidth(),
     ) {
-        Box(
+        val viewportHeightPx = with(density) { maxHeight.toPx() }
+
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .clickable(onClick = onClick),
-            contentAlignment = Alignment.Center,
+                .verticalScroll(scrollState),
         ) {
-            Text(
-                text = number.toString(),
-                style = MaterialTheme.typography.labelLarge,
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(gridHeight),
+            ) {
+                Canvas(Modifier.matchParentSize()) {
+                    val gapPx = gap.toPx()
+                    val cellHeightPx = cellHeight.toPx()
+                    val cellWidth = (size.width - gapPx * (columns - 1)) / columns
+                    val radius = 8.dp.toPx()
+                    val rowStep = cellHeightPx + gapPx
+                    val firstRow = (scrollState.value / rowStep)
+                        .toInt()
+                        .coerceIn(0, (rows - 1).coerceAtLeast(0))
+                    val lastRow = ((scrollState.value + viewportHeightPx) / rowStep)
+                        .toInt()
+                        .coerceIn(firstRow, (rows - 1).coerceAtLeast(0))
+                    val firstIndex = firstRow * columns
+                    val lastIndex = ((lastRow + 1) * columns - 1)
+                        .coerceAtMost(chapters - 1)
+                    for (index in firstIndex..lastIndex) {
+                        val row = index / columns
+                        val column = index % columns
+                        val topLeft = Offset(
+                            x = column * (cellWidth + gapPx),
+                            y = row * rowStep,
+                        )
+                        val cellSize = Size(cellWidth, cellHeightPx)
+                        val selected = index + 1 == selectedChapter
+                        if (selected) {
+                            drawRoundRect(
+                                color = palette.uiSelected,
+                                topLeft = topLeft,
+                                size = cellSize,
+                                cornerRadius = CornerRadius(radius),
+                            )
+                        } else {
+                            drawRoundRect(
+                                color = palette.uiBorder,
+                                topLeft = topLeft,
+                                size = cellSize,
+                                cornerRadius = CornerRadius(radius),
+                                style = Stroke(1.dp.toPx()),
+                            )
+                        }
+                    }
+                    drawIntoCanvas { canvas ->
+                        val nativeCanvas = canvas.nativeCanvas
+                        val metrics = numberPaint.fontMetrics
+                        for (index in firstIndex..lastIndex) {
+                            val row = index / columns
+                            val column = index % columns
+                            val selected = index + 1 == selectedChapter
+                            numberPaint.color = (
+                                if (selected) palette.uiOnSelected else palette.uiText
+                                ).toArgb()
+                            val centerX = column * (cellWidth + gapPx) + cellWidth / 2f
+                            val centerY = row * rowStep + cellHeightPx / 2f
+                            val baseline = centerY - (metrics.ascent + metrics.descent) / 2f
+                            nativeCanvas.drawText(
+                                (index + 1).toString(),
+                                centerX,
+                                baseline,
+                                numberPaint,
+                            )
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.matchParentSize(),
+                    verticalArrangement = Arrangement.spacedBy(gap),
+                ) {
+                    repeat(rows) { row ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(cellHeight),
+                            horizontalArrangement = Arrangement.spacedBy(gap),
+                        ) {
+                            repeat(columns) { column ->
+                                val number = row * columns + column + 1
+                                if (number <= chapters) {
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .semantics {
+                                                contentDescription = number.toString()
+                                                role = Role.Button
+                                                selected = number == selectedChapter
+                                            }
+                                            .clickable { onChapterSelected(number) },
+                                    )
+                                } else {
+                                    Box(Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(18.dp))
         }
     }
 }
@@ -304,6 +434,8 @@ private fun SettingsContent(
     languageMode: UiLanguageMode,
     onLanguageModeChange: (UiLanguageMode) -> Unit,
     onTranslationChange: (String) -> Unit,
+    volumeKeyPaging: Boolean,
+    onVolumeKeyPagingChange: (Boolean) -> Unit,
 ) {
     val palette = LocalBiblePalette.current
     val strings = LocalUiStrings.current
@@ -370,6 +502,25 @@ private fun SettingsContent(
             selectedId = translation.id,
             onSelect = onTranslationChange,
         )
+
+        Spacer(Modifier.height(22.dp))
+        SettingsLabel(
+            strings.volumeKeys,
+            if (volumeKeyPaging) strings.volumeKeysPaging else strings.volumeKeysVolume,
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChoiceChip(
+                text = strings.volumeKeysPaging,
+                selected = volumeKeyPaging,
+                onClick = { onVolumeKeyPagingChange(true) },
+            )
+            ChoiceChip(
+                text = strings.volumeKeysVolume,
+                selected = !volumeKeyPaging,
+                onClick = { onVolumeKeyPagingChange(false) },
+            )
+        }
 
         Spacer(Modifier.height(22.dp))
         SettingsLabel(strings.fontSize, fontSize.roundToInt().toString())

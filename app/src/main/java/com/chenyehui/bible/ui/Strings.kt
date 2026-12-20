@@ -37,6 +37,9 @@ data class UiStrings(
     val languageSystem: String,
     val languageChinese: String,
     val languageEnglish: String,
+    val volumeKeys: String,
+    val volumeKeysPaging: String,
+    val volumeKeysVolume: String,
 ) {
     fun pageLabel(page: Int, total: Int): String =
         if (language == UiLanguage.CHINESE) "第 $page / $total 页" else "Page $page / $total"
@@ -98,6 +101,9 @@ val ZhStrings = UiStrings(
     languageSystem = "跟随系统",
     languageChinese = "中文",
     languageEnglish = "English",
+    volumeKeys = "音量键",
+    volumeKeysPaging = "翻页",
+    volumeKeysVolume = "调整音量",
 )
 
 val EnStrings = UiStrings(
@@ -126,6 +132,9 @@ val EnStrings = UiStrings(
     languageSystem = "System",
     languageChinese = "中文",
     languageEnglish = "English",
+    volumeKeys = "Volume keys",
+    volumeKeysPaging = "Page turn",
+    volumeKeysVolume = "Adjust volume",
 )
 
 val LocalUiStrings = staticCompositionLocalOf { ZhStrings }

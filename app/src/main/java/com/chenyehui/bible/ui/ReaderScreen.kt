@@ -111,6 +111,8 @@ fun ReaderScreen(
     onLineSpacingChange: (Float) -> Unit,
     onParagraphSpacingChange: (Float) -> Unit,
     onLanguageModeChange: (UiLanguageMode) -> Unit,
+    volumeKeyPaging: Boolean,
+    onVolumeKeyPagingChange: (Boolean) -> Unit,
     volumeKeys: SharedFlow<Int>,
     onTranslationChanged: (String) -> Unit,
     onProgressChanged: (String, Int, Int, Int) -> Unit,
@@ -642,9 +644,9 @@ fun ReaderScreen(
                         val latestPageTurn = rememberUpdatedState<(TurnDirection) -> Unit> {
                             startTapTurn(it)
                         }
-                        LaunchedEffect(volumeKeys) {
+                        LaunchedEffect(volumeKeys, volumeKeyPaging) {
                             volumeKeys.collect { direction ->
-                                if (sheetTab == null) {
+                                if (sheetTab == null && volumeKeyPaging) {
                                     latestPageTurn.value(
                                         if (direction < 0) {
                                             TurnDirection.Backward
@@ -908,6 +910,8 @@ fun ReaderScreen(
                 onParagraphSpacingChange = onParagraphSpacingChange,
                 languageMode = languageMode,
                 onLanguageModeChange = onLanguageModeChange,
+                volumeKeyPaging = volumeKeyPaging,
+                onVolumeKeyPagingChange = onVolumeKeyPagingChange,
             )
         }
     }

@@ -7,6 +7,7 @@ import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.chenyehui.bible.data.AppPrefs
 import com.chenyehui.bible.ui.BibleApp
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -14,9 +15,11 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 class MainActivity : ComponentActivity() {
     /**
      * -1 = volume up (previous page), 1 = volume down (next page).
-     * The volume keys belong to the reader while the app is in front; they do
-     * not change the system volume.
+     * This only applies while the user has chosen volume-key paging in
+     * Settings; otherwise the keys are handed to the system for volume.
      */
+    private val prefs by lazy { AppPrefs(this) }
+
     private val volumeKeys = MutableSharedFlow<Int>(
         extraBufferCapacity = 2,
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
@@ -66,6 +69,7 @@ class MainActivity : ComponentActivity() {
             else -> 0
         }
         if (direction != 0) {
+            if (!prefs.volumeKeyPaging) return super.onKeyDown(keyCode, event)
             if (event.repeatCount == 0) {
                 volumeKeys.tryEmit(direction)
             }
@@ -76,8 +80,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         if (
-            keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
-            keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
+            (keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
+                keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) &&
+            prefs.volumeKeyPaging
         ) {
             return true
         }
